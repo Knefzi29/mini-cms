@@ -2,6 +2,7 @@
 
 use App\Models\Category;
 use App\Models\Post;
+use App\Models\Tag;
 
 it('lists only published posts with the resource shape', function () {
     Post::factory()->published()->count(2)->create();
@@ -50,6 +51,35 @@ it('lists the categories with their published post count', function () {
 
 it('returns a JSON 404 for an unknown category', function () {
     $this->getJson('/api/categories/999')
+        ->assertNotFound()
+        ->assertJsonStructure(['message']);
+});
+
+it('lists the tags with the resource shape', function () {
+    Tag::factory()->count(2)->create();
+
+    $this->getJson('/api/tags')
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonStructure([
+            'data' => ['*' => ['id', 'name', 'slug', 'posts_count']],
+        ]);
+});
+
+it('filters the posts by tag slug', function () {
+    $tag = Tag::factory()->create();
+    $tagged = Post::factory()->published()->create();
+    $tagged->tags()->attach($tag);
+    Post::factory()->published()->create();
+
+    $this->getJson('/api/posts?tag='.$tag->slug)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $tagged->id);
+});
+
+it('returns a JSON 404 for an unknown tag', function () {
+    $this->getJson('/api/tags/999')
         ->assertNotFound()
         ->assertJsonStructure(['message']);
 });
